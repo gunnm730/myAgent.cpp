@@ -1,0 +1,4 @@
+myAgent
+build/
+*.o
+.cache/
