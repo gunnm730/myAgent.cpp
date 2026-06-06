@@ -9,7 +9,6 @@ g++ -std=c++23 \
     src/main.cpp \
     src/http/http_client.cpp \
     src/llm/llm_provider.cpp \
-    src/conversation/conversation.cpp \
     -lcurl \
     -o myAgent
 

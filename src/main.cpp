@@ -1,6 +1,7 @@
 #include "http/http_client.hpp"
 #include "llm/llm_provider.hpp"
-#include "conversation/conversation.hpp"
+#include "tool/registry.hpp"
+#include "agent/agent.hpp"
 #include <cstdlib>
 #include <curl/curl.h>
 #include <iostream>
@@ -24,16 +25,20 @@ int main()
         .base_url = "https://api.deepseek.com"};
     LlmProvider llm(config, http);
 
-    Conversation conversation;
-    std::string question;
-    while (std::getline(std::cin, question))
-    {
-        if (question == "exit" || question == "quit")
-            break;
-        conversation.addUser(question);
-        std::string answer = llm.chat(conversation);
-        conversation.addAssist(answer);
-        std::cout << answer << '\n';
-    }
+    ToolRegistry reg;
+    reg.add({.name = "get_time",
+             .description = "获取当前北京时间",
+             .parameters = R"({"type":"object","properties":{}})",
+             .execute = [](const std::string &) -> std::string
+             {
+                 return "2026-06-06 19:30:00";
+             }});
+
+    Agent agent(llm, reg);
+
+    std::string answer = agent.run("现在几点了？");
+    std::cout << answer << std::endl;
+
+    curl_global_cleanup();
     return 0;
 }

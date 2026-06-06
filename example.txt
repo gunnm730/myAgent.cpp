@@ -1,0 +1,165 @@
+示例场景：用户问"北京和上海今天天气怎么样？温度差多少？"
+Agent 并行调用两次 get_weather，然后计算差值。
+
+═══════════════════════════════════════════════════════════════
+第 1 次请求：用户提问（附带 tools 定义）
+═══════════════════════════════════════════════════════════════
+
+{
+  "model": "deepseek-v4-pro",
+  "messages": [
+    {
+      "role": "user",
+      "content": "北京和上海今天天气怎么样？温度差多少？"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "获取指定城市的天气信息",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "城市名"
+            }
+          },
+          "required": ["city"]
+        }
+      }
+    }
+  ]
+}
+
+═══════════════════════════════════════════════════════════════
+第 1 次响应：模型返回两个 tool_calls（一次消息中包含多个工具调用）
+═══════════════════════════════════════════════════════════════
+
+{
+  "id": "chatcmpl-abc123",
+  "object": "chat.completion",
+  "model": "deepseek-v4-pro",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_abc001",
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\": \"北京\"}"
+            }
+          },
+          {
+            "id": "call_abc002",
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\": \"上海\"}"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 80,
+    "completion_tokens": 40,
+    "total_tokens": 120
+  }
+}
+
+═══════════════════════════════════════════════════════════════
+第 2 次请求：把两个工具结果传回去
+═══════════════════════════════════════════════════════════════
+
+{
+  "model": "deepseek-v4-pro",
+  "messages": [
+    {
+      "role": "user",
+      "content": "北京和上海今天天气怎么样？温度差多少？"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call_abc001",
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\": \"北京\"}"
+          }
+        },
+        {
+          "id": "call_abc002",
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\": \"上海\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_abc001",
+      "content": "北京：晴天，25°C"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_abc002",
+      "content": "上海：多云，28°C"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "获取指定城市的天气信息",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {"type": "string", "description": "城市名"}
+          },
+          "required": ["city"]
+        }
+      }
+    }
+  ]
+}
+
+═══════════════════════════════════════════════════════════════
+第 2 次响应：模型最终回答
+═══════════════════════════════════════════════════════════════
+
+{
+  "id": "chatcmpl-def456",
+  "object": "chat.completion",
+  "model": "deepseek-v4-pro",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "北京今天晴天，25°C；上海今天多云，28°C。上海比北京高3°C。"
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 150,
+    "completion_tokens": 30,
+    "total_tokens": 180
+  }
+}
