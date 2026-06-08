@@ -1,9 +1,12 @@
 #include "http/http_client.hpp"
 #include "llm/llm_provider.hpp"
 #include "tool/registry.hpp"
+#include "tool/builtin/file_tools.hpp"
+#include "memory/memory.hpp"
 #include "agent/agent.hpp"
 #include <cstdlib>
 #include <curl/curl.h>
+#include <filesystem>
 #include <iostream>
 
 int main()
@@ -14,30 +17,49 @@ int main()
     if (!api_key || api_key[0] == '\0')
     {
         std::cerr << "错误：请设置环境变量 DEEPSEEK_API_KEY" << std::endl;
-        std::cerr << "  export DEEPSEEK_API_KEY=sk-..." << std::endl;
         return 1;
     }
 
+    std::filesystem::path workspace = "workspace";
+    std::filesystem::create_directories(workspace);
+
+    // cppjieba dict 路径
+    const char *home = std::getenv("HOME");
+    std::string dict_dir = std::string(home ? home : ".") + "/opt/cppjieba/dict";
+
     HttpClient http;
-    LlmProvider::Config config{
-        .api_key = api_key,
-        .model = "deepseek-v4-pro",
-        .base_url = "https://api.deepseek.com"};
-    LlmProvider llm(config, http);
+    LlmProvider llm({api_key, "deepseek-v4-pro", "https://api.deepseek.com"}, http);
 
     ToolRegistry reg;
-    reg.add({.name = "get_time",
-             .description = "获取当前北京时间",
-             .parameters = R"({"type":"object","properties":{}})",
-             .execute = [](const std::string &) -> std::string
-             {
-                 return "2026-06-06 19:30:00";
-             }});
+    registerFileTools(reg, workspace.string());
+
+    MemoryStore memory("workspace/memory", dict_dir);
 
     Agent agent(llm, reg);
 
-    std::string answer = agent.run("现在几点了？");
-    std::cout << answer << std::endl;
+    std::cout << "Agent 已就绪 (输入 exit 退出)\n";
+    std::string input;
+    while (std::getline(std::cin, input))
+    {
+        if (input == "exit" || input == "quit") break;
+        if (input.empty()) continue;
+
+        std::string context = memory.recall(input);
+        std::string augmented = context.empty()
+            ? input
+            : "以下是相关的历史记忆，请参考回答:\n" + context + "\n当前问题: " + input;
+
+        try
+        {
+            std::string answer = agent.run(augmented);
+            std::cout << answer << std::endl;
+            memory.save(input, answer);
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "错误: " << e.what() << std::endl;
+        }
+    }
 
     curl_global_cleanup();
     return 0;

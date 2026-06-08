@@ -4,7 +4,9 @@
             "name": "Linux",
             "includePath": [
                 "${workspaceFolder}/**",
-                "${env:HOME}/opt/json/include"
+                "${env:HOME}/opt/json/include",
+                "${env:HOME}/opt/cppjieba/include",
+                "${env:HOME}/opt/cppjieba/deps/limonp/include"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/clang",

@@ -2,3 +2,7 @@ myAgent
 build/
 *.o
 .cache/
+test_api
+test_api.cpp
+api_responses.json
+workspace/

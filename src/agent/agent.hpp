@@ -45,7 +45,16 @@ public:
                 if (auto *tool_use = std::get_if<ToolUseBlock>(&block))
                 {
                     auto *tool = tools_.find(tool_use->name);
-                    std::string result = tool->execute(tool_use->arguments);
+                    std::string result;
+                    try
+                    {
+                        result = tool->execute(tool_use->arguments);
+                    }
+                    catch (const std::exception &e)
+                    {
+                        result = "工具执行失败: " + std::string(e.what()) +
+                                 "。请检查参数格式是否正确，修正后重试。";
+                    }
                     conv.addMessage({Message::ROLE::tool,
                                      {ToolResultBlock{tool_use->id, result}}});
                 }
@@ -54,6 +63,47 @@ public:
 
         throw std::runtime_error("超过最大迭代次数 (" +
                                  std::to_string(max_iterations) + ")");
+    }
+
+    /// @brief 结构化输出：通过 prompt 让 LLM 返回符合 T 的 JSON
+    template <typename T>
+    T run(const std::string &user_input)
+    {
+        Conversation conv;
+        conv.addMessage({Message::ROLE::user, {TextBlock{
+            user_input + "\n\n只输出 JSON，严格遵循以下格式，不要其他文字:\n" +
+            ::ParamSchema<T>::schema().dump(2)}}});
+
+        const int max_retries = 3;
+        for (int i = 0; i <= max_retries; i++)
+        {
+            nlohmann::json request = conv.toRequestJson(llm_.model(), {});
+            Message reply = Message::fromResponse(llm_.chat(request.dump()));
+            conv.addMessage(reply);
+
+            for (auto &block : reply.content)
+            {
+                if (auto *text = std::get_if<TextBlock>(&block))
+                {
+                    try
+                    {
+                        return nlohmann::json::parse(text->text).get<T>();
+                    }
+                    catch (const std::exception &e)
+                    {
+                        if (i < max_retries)
+                        {
+                            conv.addMessage({Message::ROLE::user, {TextBlock{
+                                std::string("JSON 解析失败: ") + e.what() +
+                                "。请重新输出。"}}});
+                        }
+                    }
+                }
+            }
+        }
+
+        throw std::runtime_error("结构化输出重试超过上限 (" +
+                                 std::to_string(max_retries + 1) + ")");
     }
 
 private:
