@@ -3,17 +3,16 @@
 #include <fstream>
 #include <sstream>
 
-void registerFileTools(ToolRegistry &reg, const std::string &workspace)
+void registerFileTools(ToolRegistry &reg)
 {
     reg.add(Tool::makeTool<ReadFileParams>(
         "read_file",
-        "读取文件内容。path 为文件路径。",
-        [workspace](ReadFileParams p) -> std::string
+        "读取文件内容。path 为绝对或相对路径。",
+        [](ReadFileParams p) -> std::string
         {
-            std::filesystem::path file_path = workspace + "/" + p.path;
-            std::ifstream in(file_path);
+            std::ifstream in(p.path);
             if (!in)
-                return "错误：无法读取文件 " + file_path.string();
+                return "错误：无法读取文件 " + p.path;
             std::ostringstream oss;
             oss << in.rdbuf();
             return oss.str();
@@ -22,16 +21,15 @@ void registerFileTools(ToolRegistry &reg, const std::string &workspace)
     reg.add(Tool::makeTool<ListDirParams>(
         "list_directory",
         "列出目录下的文件和子目录。path 为目录路径。",
-        [workspace](ListDirParams p) -> std::string
+        [](ListDirParams p) -> std::string
         {
-            std::filesystem::path dir_path = workspace + "/" + p.path;
-            if (!std::filesystem::exists(dir_path))
-                return "错误：目录不存在 " + dir_path.string();
-            if (!std::filesystem::is_directory(dir_path))
-                return "错误：不是目录 " + dir_path.string();
+            if (!std::filesystem::exists(p.path))
+                return "错误：目录不存在 " + p.path;
+            if (!std::filesystem::is_directory(p.path))
+                return "错误：不是目录 " + p.path;
 
             std::ostringstream oss;
-            for (const auto &entry : std::filesystem::directory_iterator(dir_path))
+            for (const auto &entry : std::filesystem::directory_iterator(p.path))
             {
                 oss << (entry.is_directory() ? "[DIR]  " : "[FILE] ")
                     << entry.path().filename().string() << "\n";
@@ -42,14 +40,14 @@ void registerFileTools(ToolRegistry &reg, const std::string &workspace)
     reg.add(Tool::makeTool<WriteFileParams>(
         "write_file",
         "写入内容到文件。path 为文件路径，content 为要写入的内容。",
-        [workspace](WriteFileParams p) -> std::string
+        [](WriteFileParams p) -> std::string
         {
-            std::filesystem::path file_path = workspace + "/" + p.path;
+            std::filesystem::path file_path(p.path);
             std::filesystem::create_directories(file_path.parent_path());
             std::ofstream out(file_path);
             if (!out)
-                return "错误：无法写入文件 " + file_path.string();
+                return "错误：无法写入文件 " + p.path;
             out << p.content;
-            return "文件已写入：" + file_path.string();
+            return "文件已写入：" + p.path;
         }));
 }

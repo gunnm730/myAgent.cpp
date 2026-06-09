@@ -72,7 +72,7 @@ private:
     LlmProvider &llm_;
     ToolRegistry &tools_;
 
-    int max_iterations_ = 10;
+    int max_iterations_ = 20;
     int max_structured_retries_ = 5;
     int max_plan_rounds_ = 10;
     size_t trim_size_ = 20;

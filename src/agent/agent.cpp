@@ -105,8 +105,18 @@ std::string Agent::run(const std::string &user_input)
         executeTools(reply, conv);
     }
 
+    // 迭代耗尽：从对话历史中提取最后一条有意义的回复
+    for (auto it = conv.getMessages().rbegin();
+         it != conv.getMessages().rend(); ++it)
+    {
+        if (it->role == Message::ROLE::assistant)
+            if (auto t = it->text())
+                return *t;
+    }
+
     throw std::runtime_error("超过最大迭代次数 (" +
-                             std::to_string(max_iterations_) + ")");
+                             std::to_string(max_iterations_) +
+                             ") 且无可用回复");
 }
 
 // ── 固定计划 ──
@@ -122,13 +132,28 @@ std::string Agent::plan(const std::string &goal)
         std::string prompt = "目标: " + goal +
                              "\n已完成步骤:\n" + context +
                              "\n当前步骤: " + steps[i].description;
-        context += "步骤" + std::to_string(i + 1) + ": " +
-                   steps[i].description + " -> " + run(prompt) + "\n";
+        try
+        {
+            context += "步骤" + std::to_string(i + 1) + ": " +
+                       steps[i].description + " -> " + run(prompt) + "\n";
+        }
+        catch (const std::exception &e)
+        {
+            context += "步骤" + std::to_string(i + 1) + ": " +
+                       steps[i].description + " -> 执行失败: " + e.what() + "\n";
+        }
     }
 
-    std::string report = run("根据以下结果生成最终报告:\n" + context);
-    std::string critique = reflect(goal, report);
-    return isPass(critique) ? report : critique;
+    try
+    {
+        std::string report = run("根据以下结果生成最终报告:\n" + context);
+        std::string critique = reflect(goal, report);
+        return isPass(critique) ? report : critique;
+    }
+    catch (const std::exception &)
+    {
+        return "当前进度:\n" + context + "\n[警告: 最终汇总失败]";
+    }
 }
 
 // ── 动态计划 ──
@@ -136,18 +161,26 @@ std::string Agent::plan(const std::string &goal)
 std::string Agent::replan(const std::string &goal)
 {
     std::string context;
-    for (int i = 0; i < max_plan_rounds_; ++i)
+    try
     {
-        std::string decision = run(
-            "目标: " + goal + "\n已完成:\n" + context +
-            "\n下一步动作（已完成则说 FINISH）:");
-        if (decision.find("FINISH") != std::string::npos)
-            break;
+        for (int i = 0; i < max_plan_rounds_; ++i)
+        {
+            std::string decision = run(
+                "目标: " + goal + "\n已完成:\n" + context +
+                "\n下一步动作（已完成则说 FINISH）:");
+            if (decision.find("FINISH") != std::string::npos)
+                break;
 
-        context += "步骤: " + decision + "\n结果: " + run(decision) + "\n";
+            context += "步骤: " + decision +
+                       "\n结果: " + run(decision) + "\n";
+        }
+
+        std::string report = run("根据以下结果生成最终报告:\n" + context);
+        std::string critique = reflect(goal, report);
+        return isPass(critique) ? report : critique;
     }
-
-    std::string report = run("根据以下结果生成最终报告:\n" + context);
-    std::string critique = reflect(goal, report);
-    return isPass(critique) ? report : critique;
+    catch (const std::exception &)
+    {
+        return "当前进度:\n" + context + "\n[警告: 执行中断]";
+    }
 }

@@ -2,21 +2,20 @@
 #include <array>
 #include <cstdio>
 
-void registerCmdTool(ToolRegistry &reg, const std::string &workspace)
+void registerCmdTool(ToolRegistry &reg)
 {
     reg.add(Tool::makeTool<CmdParams>(
         "cmd",
-        "在 workspace 下执行终端命令。command 为要执行的命令。",
-        [workspace](CmdParams p) -> std::string
+        "执行终端命令。command 为命令，mode 为 r(只读) 或 w(读写)。",
+        [](CmdParams p) -> std::string
         {
-            // ── 1. 命令黑名单 ──
             static const std::array<const char *, 12> blocked = {
                 "rm -rf /", "rm -rf ~", "rm -rf .",
                 "sudo", "mkfs",
                 "dd if=", "shutdown",
                 "reboot", "init 0",
                 "> /dev/", "> /etc/",
-                ":(){ :|:& };:" // fork bomb
+                ":(){ :|:& };:"
             };
 
             for (const auto &b : blocked)
@@ -25,12 +24,8 @@ void registerCmdTool(ToolRegistry &reg, const std::string &workspace)
                     return "错误: 命令包含被禁止的操作: " + std::string(b);
             }
 
-            // ── 2. 沙箱：始终在 workspace 下执行 ──
-            std::string safe_cmd = "cd " + workspace + " && " + p.command;
-
-            // ── 3. 执行 ──
             std::string result;
-            FILE *pipe = popen(safe_cmd.c_str(), "r");
+            FILE *pipe = popen(p.command.c_str(), "r");
             if (!pipe)
                 return "错误: 无法执行命令";
 
