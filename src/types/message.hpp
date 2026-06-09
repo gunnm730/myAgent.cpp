@@ -1,7 +1,8 @@
 #pragma once
 
 #include "content.hpp"
-#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
 #include <vector>
 
 struct Message
@@ -25,29 +26,17 @@ struct Message
         return false;
     }
 
-    /// @brief 从 API 原始响应 JSON 中解析 assistant 消息
-    static Message fromResponse(const std::string &response_body)
+    /// @brief 提取第一个文本块的内容
+    std::optional<std::string> text() const
     {
-        nlohmann::json r = nlohmann::json::parse(response_body);
-        auto &msg = r["choices"][0]["message"];
-
-        Message result;
-        result.role = ROLE::assistant;
-
-        if (!msg["content"].is_null())
-            result.content.push_back(TextBlock{msg["content"]});
-
-        if (msg.contains("tool_calls"))
-        {
-            for (auto &tc : msg["tool_calls"])
-            {
-                result.content.push_back(ToolUseBlock{
-                    tc["id"],
-                    tc["function"]["name"],
-                    tc["function"]["arguments"]});
-            }
-        }
-
-        return result;
+        for (const auto &block : content)
+            if (auto *t = std::get_if<TextBlock>(&block))
+                return t->text;
+        return std::nullopt;
     }
+
+    std::string reasoning; // DeepSeek 思考内容
+
+    /// @brief 从 API 原始响应 JSON 中解析 assistant 消息
+    static Message fromResponse(const std::string &response_body);
 };

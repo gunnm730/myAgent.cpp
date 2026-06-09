@@ -420,7 +420,7 @@ Agent: 结果是 56877。
 2. Memory 系统（最小版：文件存储）
    - Memory Store 接口：save, load, search
    - 文件系统实现：每条记忆存为一个文件
-   - 关键词提取和搜索
+   - 关键词提取和搜索 
    - 记忆注入到系统提示词中
 
 3. Conversation Manager（改进）

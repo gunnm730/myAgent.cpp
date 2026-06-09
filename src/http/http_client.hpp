@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <map>
 
@@ -15,15 +16,14 @@ public:
     HttpClient();
     ~HttpClient();
 
-    // 禁止拷贝
     HttpClient(const HttpClient &) = delete;
     HttpClient &operator=(const HttpClient &) = delete;
 
-    Response post(
-        const std::string &url,
-        const std::string &body,
-        const std::map<std::string, std::string> &headers);
+    Response post(const std::string &url,
+                  const std::string &body,
+                  const std::map<std::string, std::string> &headers);
 
 private:
-    void *handle_;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };

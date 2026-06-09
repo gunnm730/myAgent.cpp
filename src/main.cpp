@@ -1,6 +1,7 @@
 #include "http/http_client.hpp"
 #include "llm/llm_provider.hpp"
 #include "tool/registry.hpp"
+#include "tool/builtin/cmd_tools.hpp"
 #include "tool/builtin/file_tools.hpp"
 #include "memory/memory.hpp"
 #include "agent/agent.hpp"
@@ -8,6 +9,12 @@
 #include <curl/curl.h>
 #include <filesystem>
 #include <iostream>
+
+// ANSI 样式
+static const char *DIM = "\033[2m";
+static const char *YELLOW = "\033[33m";
+static const char *CYAN = "\033[36m";
+static const char *RESET = "\033[0m";
 
 int main()
 {
@@ -23,7 +30,6 @@ int main()
     std::filesystem::path workspace = "workspace";
     std::filesystem::create_directories(workspace);
 
-    // cppjieba dict 路径
     const char *home = std::getenv("HOME");
     std::string dict_dir = std::string(home ? home : ".") + "/opt/cppjieba/dict";
 
@@ -32,10 +38,24 @@ int main()
 
     ToolRegistry reg;
     registerFileTools(reg, workspace.string());
+    registerCmdTool(reg, workspace.string());
 
     MemoryStore memory("workspace/memory", dict_dir);
 
     Agent agent(llm, reg);
+
+    // 事件回调 —— 彩色终端输出
+    agent.events.onThinking = [](const std::string &text) {
+        std::cout << DIM << "[思考] " << text << RESET << "\n";
+    };
+    agent.events.onToolCall = [](const std::string &name, const std::string &args) {
+        std::cout << YELLOW << "[调用] " << name
+                  << "(" << args << ")" << RESET << "\n";
+    };
+    agent.events.onToolResult = [](const std::string &name, const std::string &result) {
+        std::cout << CYAN << "[结果] " << name << " → "
+                  << result << RESET << "\n";
+    };
 
     std::cout << "Agent 已就绪 (输入 exit 退出)\n";
     std::string input;
@@ -51,7 +71,7 @@ int main()
 
         try
         {
-            std::string answer = agent.run(augmented);
+            std::string answer = agent.process(augmented);
             std::cout << answer << std::endl;
             memory.save(input, answer);
         }

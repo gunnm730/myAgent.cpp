@@ -1,6 +1,7 @@
 #pragma once
 
 #include <nlohmann/json.hpp>
+#include <vector>
 
 /// ── 基础类型 → JSON Schema ──
 
@@ -33,6 +34,17 @@ template <>
 struct ParamSchema<bool>
 {
     static nlohmann::json schema() { return {{"type", "boolean"}}; }
+};
+
+template <class T>
+struct ParamSchema<std::vector<T>>
+{
+    static nlohmann::json schema()
+    {
+        return {
+            {"type", "array"},
+            {"items", ParamSchema<T>::schema()}};
+    }
 };
 
 /// ── 变参宏迭代：支持任意数量的 (Type, Name) 对 ──
@@ -84,31 +96,31 @@ struct ParamSchema<bool>
 /// ── 主宏：一行生成 struct + from_json + ParamSchema ──
 /// 用法: FORGEANT_PARAMS(WeatherParams, (std::string, city), (int, days))
 /// 每个字段写成 (类型, 字段名) 形式
-#define FORGEANT_PARAMS(Struct, ...)                                       \
-    struct Struct                                                          \
-    {                                                                      \
-        FORGEANT_FOR_EACH_PAIR(                                            \
-            FORGEANT_NARG(__VA_ARGS__),                                    \
-            FORGEANT_UNPACK_DECL,                                          \
-            __VA_ARGS__)                                                   \
-    };                                                                     \
-    inline void from_json(const nlohmann::json &j, Struct &p)              \
-    {                                                                      \
-        FORGEANT_FOR_EACH_PAIR(                                            \
-            FORGEANT_NARG(__VA_ARGS__),                                    \
-            FORGEANT_UNPACK_FROM,                                          \
-            __VA_ARGS__)                                                   \
-    }                                                                      \
-    template <>                                                            \
-    struct ParamSchema<Struct>                                             \
-    {                                                                      \
-        static nlohmann::json schema()                                     \
-        {                                                                  \
-            return {{"type", "object"},                                    \
-                    {"properties",                                         \
-                     {FORGEANT_FOR_EACH_PAIR(FORGEANT_NARG(                \
-                          __VA_ARGS__),                                    \
-                      FORGEANT_UNPACK_SCHEMA,                              \
-                      __VA_ARGS__)}}};                                     \
-        }                                                                  \
+#define FORGEANT_PARAMS(Struct, ...)                                 \
+    struct Struct                                                    \
+    {                                                                \
+        FORGEANT_FOR_EACH_PAIR(                                      \
+            FORGEANT_NARG(__VA_ARGS__),                              \
+            FORGEANT_UNPACK_DECL,                                    \
+            __VA_ARGS__)                                             \
+    };                                                               \
+    inline void from_json(const nlohmann::json &j, Struct &p)        \
+    {                                                                \
+        FORGEANT_FOR_EACH_PAIR(                                      \
+            FORGEANT_NARG(__VA_ARGS__),                              \
+            FORGEANT_UNPACK_FROM,                                    \
+            __VA_ARGS__)                                             \
+    }                                                                \
+    template <>                                                      \
+    struct ParamSchema<Struct>                                       \
+    {                                                                \
+        static nlohmann::json schema()                               \
+        {                                                            \
+            return {{"type", "object"},                              \
+                    {"properties",                                   \
+                     {FORGEANT_FOR_EACH_PAIR(FORGEANT_NARG(          \
+                                                 __VA_ARGS__),       \
+                                             FORGEANT_UNPACK_SCHEMA, \
+                                             __VA_ARGS__)}}};        \
+        }                                                            \
     };
